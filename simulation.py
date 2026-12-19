@@ -8,7 +8,8 @@ from random import Random
 
 from optics import SlitMode, intensity
 
-BIN_COUNT = 801
+HISTOGRAM_BIN_SIZE = 9
+BIN_COUNT = 89 * HISTOGRAM_BIN_SIZE
 MAX_VISIBLE_HITS = 1800
 
 # Key, label, inclusive minimum, inclusive maximum.
@@ -55,14 +56,13 @@ class Settings:
 
 
 class Simulation:
-    """Maintain the theoretical profile and the most recent screen hits."""
+    """Maintain the theoretical profile, detection counts and recent hits."""
 
     def __init__(self, settings: Settings, rng: Random | None = None):
         """Precompute intensity weights for evenly spaced screen bins."""
         self.settings = settings
         self.rng = rng if rng is not None else Random()
         self.hits: deque[tuple[float, float]] = deque(maxlen=MAX_VISIBLE_HITS)
-        self.total_hits = 0
         self.profile = tuple(
             intensity(
                 ((index + 0.5) * 2 / BIN_COUNT - 1) * settings.half_span_mm * 1e-3,
@@ -75,6 +75,16 @@ class Simulation:
             for index in range(BIN_COUNT)
         )
         self.cumulative = tuple(accumulate(self.profile))
+        total_intensity = self.cumulative[-1]
+        self.bin_probabilities = tuple(
+            sum(self.profile[start : start + HISTOGRAM_BIN_SIZE]) / total_intensity
+            for start in range(0, BIN_COUNT, HISTOGRAM_BIN_SIZE)
+        )
+        self.clear()
+
+    def expected_counts(self) -> tuple[float, ...]:
+        """Return the expected count per histogram bin for the observed sample size."""
+        return tuple(self.total_hits * probability for probability in self.bin_probabilities)
 
     def detect(self) -> tuple[float, float]:
         """Record one hit with both screen coordinates in the interval [-1, 1]."""
@@ -84,10 +94,12 @@ class Simulation:
         height = 2 * self.rng.random() - 1
         hit = (transverse, height)
         self.hits.append(hit)
+        self.histogram[index // HISTOGRAM_BIN_SIZE] += 1
         self.total_hits += 1
         return hit
 
     def clear(self):
-        """Clear the visible history and restart the detection count."""
+        """Reset the detector, the histogram and the total count."""
         self.hits.clear()
+        self.histogram = [0] * len(self.bin_probabilities)
         self.total_hits = 0

@@ -13,9 +13,11 @@ Pornește `main.py` din PyCharm. În stânga sunt comenzile, în dreapta sus apa
 
 ## 2. Rotește scena și afișează predicția
 
-Trage scena cu butonul stâng al mouse-ului pentru a schimba unghiul orizontal și înclinarea. **Reset view** readuce unghiul inițial. Bifează **Show predicted fringes** pentru a colora suprafața detectorului după intensitatea calculată. Punctele rămân vizibile deasupra culorii.
+Ține apăsat butonul stâng al mouse-ului și trage orizontal pentru o orbită completă de 360°. Trage în sus sau în jos pentru a vedea banca deasupra sau dedesubt. Apasă **Reset view** pentru a reveni la unghiul inițial. Bifează **Show predicted fringes** pentru a colora suprafața detectorului după intensitatea calculată. Punctele rămân vizibile deasupra culorii, iar placa poate ascunde detectorul din anumite unghiuri.
 
 ![Scena rotită, cu predicția și punctele desenate pe detector](screenshots/02-orbit-and-prediction.png)
+
+![Banca optică văzută din partea opusă și de dedesubt](screenshots/07-camera-reverse-orbit.png)
 
 ## 3. Schimbă parametrii
 
@@ -46,3 +48,12 @@ De exemplu, mărește **Screen distance** de la `1.2` la `2.4`, apoi aplică sch
 Introdu `999` la **Slit width** și apasă **Apply settings**. Mesajul indică intervalul permis. Modelul activ rămâne cel de dinaintea apăsării. Încearcă și o lățime egală cu distanța dintre centrele fantelor pentru a vedea verificarea de suprapunere.
 
 ![Mesaj de validare pentru o lățime în afara domeniului](screenshots/05-validation.png)
+
+## 6. Compară detecțiile cu predicția
+
+1. Selectează **Two slits · interference**, aplică setările și adaugă câteva puncte cu **Add one**.
+2. Apasă **Compare detections**. Barele albastre arată detecțiile observate în fiecare interval al ecranului. Linia verde arată numărul de detecții pe care îl prezice modelul, la același total.
+3. Apasă **Start** și urmărește cum distribuția observată se apropie de forma prezisă. În exemplul de mai jos, graficul include toate cele 5.200 de detecții, iar scena afișează cele mai recente 1.800.
+4. Apasă **Show relative intensity** pentru a reveni la graficul teoretic. **Clear** resetează și histograma.
+
+![Histograma detecțiilor și curba numerelor așteptate după 5.200 de detecții](screenshots/06-detection-comparison.png)

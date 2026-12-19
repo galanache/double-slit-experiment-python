@@ -1,6 +1,8 @@
 # Codul explicat, fișier cu fișier
 
-Numerele sunt cele din fișierele deschise în PyCharm. Fiecare linie de cod este acoperită. Intervalele scurte reunesc linii care formează aceeași instrucțiune sau includ documentația ei. Liniile goale separă logic blocurile, iar parantezele de pe linii proprii închid expresia precedentă.
+Ghidul urmează fișierele din [prima versiune 3D, commitul `5ad3d04`](https://github.com/galanache/double-slit-experiment-python/tree/5ad3d04565e5454cc3d7035fadeff5ba2cf57deb).
+
+Numerele corespund fișierelor din acel commit. Fiecare linie de cod este acoperită. Intervalele scurte reunesc linii care formează aceeași instrucțiune sau includ documentația ei. Liniile goale separă logic blocurile, iar parantezele de pe linii proprii închid expresia precedentă.
 
 Citind în ordine, urmărești pornirea, formulele, simularea, desenul și controalele. Ultimele două fișiere testează componentele separat și apoi prin integrarea lor în interfață.
 

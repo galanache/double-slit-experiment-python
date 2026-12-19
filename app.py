@@ -123,15 +123,30 @@ class ExperimentApp(ttk.Frame):
         ttk.Button(header, text="Reset view", command=self._reset_view).pack(side="right")
         self.bench = BenchView(panel)
         self.bench.grid(row=1, sticky="nsew")
-        ttk.Label(panel, text="Drag the bench to rotate.", style="Hint.TLabel").grid(row=2, sticky="w", pady=(5, 9))
+        ttk.Label(panel, text="Drag to orbit in any direction.", style="Hint.TLabel").grid(row=2, sticky="w", pady=(5, 9))
         ttk.Label(panel, textvariable=self.count, style="Hint.TLabel").grid(row=2, sticky="e")
-        ttk.Label(panel, text="Relative intensity  ·  theory", style="Heading.TLabel").grid(row=3, sticky="w", pady=(0, 5))
+        plot_header = ttk.Frame(panel)
+        plot_header.grid(row=3, sticky="ew", pady=(0, 5))
+        self.plot_title = ttk.Label(plot_header, text="Relative intensity", style="Heading.TLabel")
+        self.plot_title.pack(side="left")
+        self.plot_button = ttk.Button(plot_header, text="Compare detections", command=self._toggle_comparison)
+        self.plot_button.pack(side="right")
         self.profile = ProfileView(panel)
         self.profile.grid(row=4, sticky="nsew")
 
     def _reset_view(self):
         """Restore the initial camera orientation."""
         self.bench.reset_camera()
+
+    def _toggle_comparison(self):
+        """Switch the plot and label the newly displayed quantity."""
+        self.profile.toggle_comparison()
+        if self.profile.comparison:
+            self.plot_title.configure(text="Detections per bin")
+            self.plot_button.configure(text="Show relative intensity")
+        else:
+            self.plot_title.configure(text="Relative intensity")
+            self.plot_button.configure(text="Compare detections")
 
     def _redraw(self):
         """Synchronize the two views with the current simulation."""
@@ -166,6 +181,7 @@ class ExperimentApp(ttk.Frame):
         """Add a single localized hit to the screen."""
         self.bench.add_hit(self.model.detect())
         self._update_count()
+        self.profile.refresh_hits()
 
     def clear(self):
         """Clear the detector and update both the image and the count."""
@@ -192,6 +208,7 @@ class ExperimentApp(ttk.Frame):
         for _ in range(RATES[self.rate.current()] * FRAME_MS // 1000):
             self.bench.add_hit(self.model.detect())
         self._update_count()
+        self.profile.refresh_hits()
         self.timer = self.after(FRAME_MS, self._tick)
 
     def close(self):

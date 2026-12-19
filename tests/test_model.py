@@ -7,7 +7,7 @@ from random import Random
 
 from geometry import Camera
 from optics import SlitMode, intensity, sinc
-from simulation import BIN_COUNT, FIELDS, MAX_VISIBLE_HITS, Settings, Simulation
+from simulation import BIN_COUNT, FIELDS, HISTOGRAM_BIN_SIZE, MAX_VISIBLE_HITS, Settings, Simulation
 
 
 class OpticsTests(unittest.TestCase):
@@ -88,9 +88,26 @@ class SimulationTests(unittest.TestCase):
         self.assertGreater(bright, 12 * dark)
         self.assertEqual(model.total_hits, 10_000)
         self.assertEqual(len(model.hits), MAX_VISIBLE_HITS)
+        self.assertEqual(sum(model.histogram), 10_000)
+        self.assertAlmostEqual(sum(model.expected_counts()), 10_000)
         model.clear()
         self.assertEqual(model.total_hits, 0)
         self.assertFalse(model.hits)
+        self.assertFalse(any(model.histogram))
+        self.assertFalse(any(model.expected_counts()))
+
+    def test_histogram_counts_the_same_intervals_used_for_prediction(self):
+        model = Simulation(Settings(), Random(22))
+        bin_count = BIN_COUNT // HISTOGRAM_BIN_SIZE
+        observed = [0] * bin_count
+        for _ in range(120):
+            position, _ = model.detect()
+            observed[int((position + 1) * bin_count / 2)] += 1
+        self.assertEqual(observed, model.histogram)
+        central_bin = bin_count // 2
+        start = central_bin * HISTOGRAM_BIN_SIZE
+        expected = 120 * sum(model.profile[start : start + HISTOGRAM_BIN_SIZE]) / sum(model.profile)
+        self.assertAlmostEqual(model.expected_counts()[central_bin], expected)
 
 
 class CameraTests(unittest.TestCase):
@@ -100,6 +117,13 @@ class CameraTests(unittest.TestCase):
         self.assertAlmostEqual(horizontal, -4)
         self.assertAlmostEqual(vertical, -2)
 
-    def test_drag_clamps_orbit(self):
-        self.assertEqual(Camera().rotate(1000, -1000), Camera(70, -8))
-        self.assertEqual(Camera().rotate(-1000, 1000), Camera(15, 48))
+    def test_drag_wraps_full_turn_in_both_directions(self):
+        self.assertEqual(Camera().rotate(720, 0), Camera())
+        self.assertEqual(Camera(358, 0).rotate(8, 0), Camera(2, 0))
+        self.assertEqual(Camera(2, 0).rotate(-8, 0), Camera(358, 0))
+
+    def test_drag_reaches_both_poles(self):
+        self.assertEqual(Camera(0, 0).rotate(0, 1000), Camera(0, 90))
+        self.assertEqual(Camera(0, 0).rotate(0, -1000), Camera(0, -90))
+        self.assertAlmostEqual(Camera(45, 90).to_view((0, 0, 1))[2], 1)
+        self.assertAlmostEqual(Camera(45, -90).to_view((0, 0, 1))[2], -1)

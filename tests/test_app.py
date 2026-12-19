@@ -10,7 +10,7 @@ from unittest.mock import patch
 from app import ExperimentApp
 from geometry import Camera
 from optics import SlitMode
-from scene import BenchView
+from scene import BENCH_BOUNDS, BenchView
 from simulation import MAX_VISIBLE_HITS
 
 
@@ -58,6 +58,7 @@ class AppTests(unittest.TestCase):
 
     def test_timer_adds_hits_and_pause_keeps_them(self):
         self.app.rate.current(0)
+        self.app.plot_button.invoke()
         self.app.run_button.invoke()
         finished = tk.BooleanVar(self.root)
         trace = self.app.count.trace_add("write", lambda *_: finished.set(True))
@@ -68,6 +69,8 @@ class AppTests(unittest.TestCase):
         self.app.run_button.invoke()
         self.assertIsNone(self.app.timer)
         self.assertEqual(self.app.count.get(), "1 detection")
+        observed = self.app.profile.find_withtag("observed")
+        self.assertTrue(any(self.app.profile.coords(bar)[1] < self.app.profile.coords(bar)[3] for bar in observed))
         self.app.clear()
         self.assertEqual(self.app.model.total_hits, 0)
         self.assertFalse(self.app.bench.hit_ids)
@@ -96,3 +99,50 @@ class AppTests(unittest.TestCase):
         bench = BenchView(self.root)
         bench.repaint()
         self.assertFalse(bench.find_all())
+
+    def test_comparison_updates_after_a_hit_and_resets_with_new_settings(self):
+        app = self.app
+        app.plot_button.invoke()
+        self.assertEqual(app.plot_title.cget("text"), "Detections per bin")
+        observed = app.profile.find_withtag("observed")
+        self.assertEqual(len(observed), len(app.model.histogram))
+        self.assertTrue(all(app.profile.coords(bar)[1] == app.profile.coords(bar)[3] for bar in observed))
+
+        app._single_hit()
+        observed = app.profile.find_withtag("observed")
+        self.assertEqual(sum(app.profile.coords(bar)[1] < app.profile.coords(bar)[3] for bar in observed), 1)
+
+        app.mode.current(2)
+        app.apply_settings()
+        self.assertTrue(app.profile.comparison)
+        self.assertEqual(sum(app.model.histogram), 0)
+        observed = app.profile.find_withtag("observed")
+        self.assertTrue(all(app.profile.coords(bar)[1] == app.profile.coords(bar)[3] for bar in observed))
+        app.plot_button.invoke()
+        self.assertEqual(app.plot_title.cget("text"), "Relative intensity")
+        self.assertFalse(app.profile.find_withtag("observed"))
+
+    def test_full_orbit_keeps_geometry_in_view(self):
+        bench = self.app.bench
+        width, height = bench.winfo_width(), bench.winfo_height()
+        for camera in (Camera(35, 90), Camera(170, -90), Camera(270, -40), Camera(355, 10)):
+            with self.subTest(camera=camera):
+                bench.camera = camera
+                bench.repaint()
+                for point in BENCH_BOUNDS:
+                    x, y = bench._project(point)
+                    self.assertTrue(0 < x < width and 0 < y < height)
+
+    def test_reverse_view_layers_live_hits_behind_the_slit_plate(self):
+        bench = self.app.bench
+        for yaw, plate_first in ((45, True), (225, False)):
+            with self.subTest(yaw=yaw):
+                bench.camera = Camera(yaw, 15)
+                bench.repaint()
+                self.app._single_hit()
+                order = bench.find_all()
+                plate = order.index(bench.find_withtag("plate")[0])
+                hit = order.index(bench.hit_ids[-1])
+                outline = order.index(bench.find_withtag("detector-outline")[0])
+                self.assertEqual(plate < hit, plate_first)
+                self.assertLess(hit, outline)
