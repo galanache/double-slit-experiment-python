@@ -1,0 +1,105 @@
+"""Unit tests for optics, camera geometry and the simulation service."""
+
+import unittest
+from dataclasses import replace
+from math import asin, pi, tan
+from random import Random
+
+from geometry import Camera
+from optics import SlitMode, intensity, sinc
+from simulation import BIN_COUNT, FIELDS, MAX_VISIBLE_HITS, Settings, Simulation
+
+
+class OpticsTests(unittest.TestCase):
+    def test_sinc_at_zero_and_first_zero(self):
+        self.assertEqual(sinc(0), 1)
+        self.assertAlmostEqual(sinc(pi), 0)
+
+    def test_center_normalization_and_symmetry(self):
+        for mode, expected in zip(SlitMode, (1, 0.25, 0.5)):
+            with self.subTest(mode=mode):
+                parameters = (532e-9, 55e-6, 220e-6, 1.2, mode)
+                self.assertEqual(intensity(0, *parameters), expected)
+                self.assertEqual(intensity(-0.002, *parameters), intensity(0.002, *parameters))
+
+    def test_dark_fringe_only_in_coherent_mode(self):
+        wavelength, width, spacing, distance = 532e-9, 55e-6, 220e-6, 1.2
+        first_minimum = distance * tan(asin(wavelength / (2 * spacing)))
+        params = (first_minimum, wavelength, width, spacing, distance)
+        self.assertAlmostEqual(intensity(*params, SlitMode.COHERENT), 0)
+        self.assertGreater(intensity(*params, SlitMode.DISTINGUISHABLE), 0.45)
+
+    def test_first_single_slit_minimum(self):
+        wavelength, width = 532e-9, 55e-6
+        position = 1.2 * tan(asin(wavelength / width))
+        self.assertAlmostEqual(intensity(position, wavelength, width, 220e-6, 1.2, SlitMode.SINGLE), 0)
+
+
+class SettingsTests(unittest.TestCase):
+    def setUp(self):
+        defaults = Settings()
+        self.entries = {key: str(getattr(defaults, key)) for key, _, _, _ in FIELDS}
+
+    def test_parse_valid_decimal_and_mode(self):
+        self.entries["distance_m"] = " 2,5 "
+        settings = Settings.from_text(self.entries, SlitMode.SINGLE)
+        self.assertEqual(settings.distance_m, 2.5)
+        self.assertIs(settings.mode, SlitMode.SINGLE)
+
+    def test_reject_empty_and_text(self):
+        for raw in ("", "word", "1,2.3"):
+            with self.subTest(raw=raw):
+                self.entries["wavelength_nm"] = raw
+                with self.assertRaisesRegex(ValueError, "Enter a number"):
+                    Settings.from_text(self.entries, SlitMode.COHERENT)
+
+    def test_reject_out_of_range_or_nonfinite(self):
+        for key, _, low, high in FIELDS:
+            for value in (low - 0.1, high + 0.1, float("nan"), float("inf")):
+                with self.subTest(key=key, value=value):
+                    with self.assertRaisesRegex(ValueError, "must be between"):
+                        replace(Settings(), **{key: value})
+
+    def test_validate_slit_gap_and_mode(self):
+        with self.assertRaisesRegex(ValueError, "smaller than slit spacing"):
+            Settings(slit_width_um=55, slit_spacing_um=55)
+        with self.assertRaisesRegex(ValueError, "slit configuration"):
+            Settings(mode="unknown")
+
+
+class SimulationTests(unittest.TestCase):
+    def test_profile_shape_and_nonnegative_weights(self):
+        model = Simulation(Settings())
+        self.assertEqual(len(model.profile), BIN_COUNT)
+        self.assertEqual(model.profile[BIN_COUNT // 2], 1)
+        for left, right in zip(model.profile, reversed(model.profile)):
+            self.assertGreaterEqual(left, 0)
+            self.assertAlmostEqual(left, right, places=12)
+
+    def test_sampling_matches_bright_and_dark_regions(self):
+        model = Simulation(Settings(), Random(17))
+        bright, dark = 0, 0
+        dark_position = 1.2 * tan(asin(532e-9 / (2 * 220e-6))) / 0.014
+        for _ in range(10_000):
+            position, height = model.detect()
+            self.assertTrue(-1 <= position <= 1 and -1 <= height <= 1)
+            bright += abs(position) < 0.012
+            dark += abs(position - dark_position) < 0.012
+        self.assertGreater(bright, 12 * dark)
+        self.assertEqual(model.total_hits, 10_000)
+        self.assertEqual(len(model.hits), MAX_VISIBLE_HITS)
+        model.clear()
+        self.assertEqual(model.total_hits, 0)
+        self.assertFalse(model.hits)
+
+
+class CameraTests(unittest.TestCase):
+    def test_projection_uses_yaw_and_elevation(self):
+        self.assertEqual(Camera(0, 0).project((2, 4, 6)), (2, 6))
+        horizontal, vertical = Camera(90, 90).project((2, 4, 6))
+        self.assertAlmostEqual(horizontal, -4)
+        self.assertAlmostEqual(vertical, -2)
+
+    def test_drag_clamps_orbit(self):
+        self.assertEqual(Camera().rotate(1000, -1000), Camera(70, -8))
+        self.assertEqual(Camera().rotate(-1000, 1000), Camera(15, 48))
