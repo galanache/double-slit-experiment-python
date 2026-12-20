@@ -36,7 +36,8 @@ class Settings:
     def __post_init__(self):
         """Check individual ranges and require two non-overlapping slits."""
         for key, label, low, high in FIELDS:
-            if not low <= getattr(self, key) <= high:
+            value = getattr(self, key)
+            if type(value) not in (int, float) or not low <= value <= high:
                 raise ValueError(f"{label} must be between {low:g} and {high:g}.")
         if self.slit_width_um >= self.slit_spacing_um:
             raise ValueError("Slit width must be smaller than slit spacing.")
@@ -45,12 +46,16 @@ class Settings:
 
     @classmethod
     def from_text(cls, entries: dict[str, str], mode: SlitMode) -> "Settings":
-        """Parse the fields, accepting decimal points and decimal commas."""
+        """Parse all named fields and reject missing, malformed or invalid values.
+
+        Accept a decimal point or comma. Raise ValueError with the field label
+        when an entry cannot be used to construct valid settings.
+        """
         numbers = {}
         for key, label, _, _ in FIELDS:
             try:
                 numbers[key] = float(entries[key].strip().replace(",", "."))
-            except ValueError:
+            except (AttributeError, KeyError, ValueError):
                 raise ValueError(f"Enter a number for {label.lower()}.") from None
         return cls(**numbers, mode=mode)
 
@@ -59,7 +64,11 @@ class Simulation:
     """Maintain the theoretical profile, detection counts and recent hits."""
 
     def __init__(self, settings: Settings, rng: Random | None = None):
-        """Precompute intensity weights for evenly spaced screen bins."""
+        """Build intensity weights for validated settings and an optional RNG.
+
+        Supply a seeded Random instance to reproduce a sequence of detections.
+        Positions used by the optical equations are converted to SI units.
+        """
         self.settings = settings
         self.rng = rng if rng is not None else Random()
         self.hits: deque[tuple[float, float]] = deque(maxlen=MAX_VISIBLE_HITS)

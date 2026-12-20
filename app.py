@@ -17,6 +17,30 @@ ACCENT = "#8ff2d1"
 MUTED = "#a8bbce"
 ERROR = "#ffc2a3"
 
+HELP_TEXT = """SET UP THE EXPERIMENT
+Set the wavelength (380–750 nm), slit width (10–140 µm), slit spacing
+(50–400 µm), screen distance (0.5–5 m) and screen half-width (5–30 mm).
+The slit width must be smaller than the spacing. Choose a slit configuration,
+then click Apply settings or press Enter in a field. A changed setup pauses
+the run and clears detections. If a value is invalid, follow the validation
+message and apply the settings again.
+
+COMPARE THE SLIT CONFIGURATIONS
+Two coherent slits produce interference fringes. One slit produces a broader
+diffraction pattern. With distinguishable paths, the two slit intensities
+add and the narrow interference fringes disappear.
+
+RECORD DETECTIONS
+Select a detection rate and click Start or Pause. Add one records a single
+hit. Clear resets the counter, histogram and screen. The 3D screen displays
+the latest 1,800 dots and the histogram includes every hit in the current run.
+
+INSPECT THE RESULTS
+Drag the bench to orbit in any direction. Reset view restores the camera.
+Show predicted fringes overlays the intensity on the detector. Compare
+detections switches the plot to observed counts and the theoretical
+expectation for the same total. Show relative intensity returns to theory."""
+
 
 class ExperimentApp(ttk.Frame):
     """Connect user input and the animation timer to the simulation model."""
@@ -35,6 +59,7 @@ class ExperimentApp(ttk.Frame):
         self.rowconfigure(1, weight=1)
         self.model = Simulation(Settings())
         self.timer = None
+        self.help_window = None
         self.entries = {}
         self.prediction = tk.BooleanVar(self, value=False)
         self.status = tk.StringVar(self)
@@ -42,6 +67,8 @@ class ExperimentApp(ttk.Frame):
 
         title = ttk.Label(self, text="Double Slit Experiment", style="Title.TLabel")
         title.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 14))
+        self.help_button = ttk.Button(self, text="Help", command=self.show_help)
+        self.help_button.grid(row=0, column=1, sticky="e", pady=(0, 14))
         sidebar = ttk.Frame(self, padding=16, style="Panel.TFrame")
         sidebar.grid(row=1, column=0, sticky="ns", padx=(0, 14))
         self._build_controls(sidebar)
@@ -73,6 +100,30 @@ class ExperimentApp(ttk.Frame):
         style.configure("TEntry", padding=4, fieldbackground="#f2f6fa", foreground="#172232")
         style.configure("TCombobox", padding=4, foreground="#172232")
         style.map("TCombobox", fieldbackground=[("readonly", "#f2f6fa")])
+
+    def show_help(self):
+        """Open or raise the scrollable guide to experiment controls and results."""
+        if self.help_window is not None and self.help_window.winfo_exists():
+            self.help_window.lift()
+            return
+        window = tk.Toplevel(self.root)
+        self.help_window = window
+        window.title("Experiment help")
+        window.transient(self.root)
+        window.geometry("640x540")
+        window.minsize(420, 280)
+        frame = ttk.Frame(window, padding=16)
+        frame.pack(fill="both", expand=True)
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(0, weight=1)
+        guide = tk.Text(frame, wrap="word", background=PANEL, foreground=TEXT, padx=12, pady=12, font="TkDefaultFont")
+        guide.insert("1.0", HELP_TEXT)
+        guide.configure(state="disabled")
+        guide.grid(row=0, column=0, sticky="nsew")
+        scrollbar = ttk.Scrollbar(frame, orient="vertical", command=guide.yview)
+        scrollbar.grid(row=0, column=1, sticky="ns")
+        guide.configure(yscrollcommand=scrollbar.set)
+        ttk.Button(frame, text="Close", command=window.destroy).grid(row=1, column=0, sticky="e", pady=(8, 0))
 
     def _build_controls(self, panel):
         """Build settings, controls for detection, and the status display."""

@@ -57,3 +57,9 @@ Introdu `999` la **Slit width** și apasă **Apply settings**. Mesajul indică i
 4. Apasă **Show relative intensity** pentru a reveni la graficul teoretic. **Clear** resetează și histograma.
 
 ![Histograma detecțiilor și curba numerelor așteptate după 5.200 de detecții](screenshots/06-detection-comparison.png)
+
+## 7. Consultă ajutorul din aplicație
+
+Apasă **Help** în partea de sus a ferestrei. Ghidul descrie domeniile parametrilor, cele trei configurații, comenzile detectorului și interpretarea graficului. Folosește bara de derulare pentru a parcurge ghidul și **Close** pentru a reveni la experiment.
+
+![Fereastra de ajutor a simulatorului](screenshots/08-help.png)

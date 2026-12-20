@@ -6,7 +6,7 @@ from math import asin, pi, tan
 from random import Random
 
 from geometry import Camera
-from optics import SlitMode, intensity, sinc
+from optics import SlitMode, intensity, phasor, sinc, squared_magnitude
 from simulation import BIN_COUNT, FIELDS, HISTOGRAM_BIN_SIZE, MAX_VISIBLE_HITS, Settings, Simulation
 
 
@@ -14,6 +14,13 @@ class OpticsTests(unittest.TestCase):
     def test_sinc_at_zero_and_first_zero(self):
         self.assertEqual(sinc(0), 1)
         self.assertAlmostEqual(sinc(pi), 0)
+
+    def test_phasor_components_and_squared_magnitude(self):
+        real, imaginary = phasor(2.0, pi / 2)
+        self.assertAlmostEqual(real, 0)
+        self.assertAlmostEqual(imaginary, 2)
+        self.assertAlmostEqual(squared_magnitude((real, imaginary)), 4)
+        self.assertEqual(squared_magnitude((3, -4)), 25)
 
     def test_center_normalization_and_symmetry(self):
         for mode, expected in zip(SlitMode, (1, 0.25, 0.5)):
@@ -59,6 +66,20 @@ class SettingsTests(unittest.TestCase):
                 with self.subTest(key=key, value=value):
                     with self.assertRaisesRegex(ValueError, "must be between"):
                         replace(Settings(), **{key: value})
+
+    def test_reject_missing_and_nontext_entries(self):
+        del self.entries["wavelength_nm"]
+        with self.assertRaisesRegex(ValueError, "Enter a number for wavelength"):
+            Settings.from_text(self.entries, SlitMode.COHERENT)
+        self.entries["wavelength_nm"] = None
+        with self.assertRaisesRegex(ValueError, "Enter a number for wavelength"):
+            Settings.from_text(self.entries, SlitMode.COHERENT)
+
+    def test_reject_nonnumeric_values_in_direct_settings(self):
+        for value in (True, None, "1.2"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "Screen distance"):
+                    Settings(distance_m=value)
 
     def test_validate_slit_gap_and_mode(self):
         with self.assertRaisesRegex(ValueError, "smaller than slit spacing"):

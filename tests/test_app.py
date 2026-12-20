@@ -4,6 +4,7 @@ import importlib
 import runpy
 import tkinter as tk
 import unittest
+from tkinter import ttk
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -74,6 +75,40 @@ class AppTests(unittest.TestCase):
         self.app.clear()
         self.assertEqual(self.app.model.total_hits, 0)
         self.assertFalse(self.app.bench.hit_ids)
+
+    def test_rejected_input_preserves_running_experiment_until_valid_apply(self):
+        app = self.app
+        app._single_hit()
+        app.run_button.invoke()
+        previous = app.model
+        timer = app.timer
+        self._enter("slit_width_um", "NaN")
+        app.apply_settings()
+        self.assertIs(app.model, previous)
+        self.assertEqual(app.timer, timer)
+        self.assertEqual(app.model.total_hits, 1)
+        self._enter("slit_width_um", "80")
+        app.apply_settings()
+        self.assertIsNone(app.timer)
+        self.assertEqual(app.model.settings.slit_width_um, 80)
+        self.assertEqual(app.model.total_hits, 0)
+
+    def test_in_app_help_is_read_only_reused_and_can_be_reopened(self):
+        app = self.app
+        app.help_button.invoke()
+        window = app.help_window
+        frame = window.winfo_children()[0]
+        guide = next(widget for widget in frame.winfo_children() if isinstance(widget, tk.Text))
+        self.assertEqual(guide.cget("state"), "disabled")
+        self.assertIn("Compare", guide.get("1.0", "end"))
+        app.help_button.invoke()
+        self.assertIs(app.help_window, window)
+        close = next(widget for widget in frame.winfo_children() if isinstance(widget, ttk.Button))
+        close.invoke()
+        self.assertFalse(window.winfo_exists())
+        app.help_button.invoke()
+        self.assertTrue(app.help_window.winfo_exists())
+        self.assertIsNot(app.help_window, window)
 
     def test_orbit_prediction_overlay_and_retention(self):
         app = self.app
